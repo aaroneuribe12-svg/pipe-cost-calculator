@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipe Repair Install Cost Calculator</title>
+<style>
+/* ── Reset & Base ──────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f6f8;--card:#fff;--border:#d0d5dd;--text:#1a1a2e;
+  --muted:#667085;--accent:#2563eb;--accent-light:#dbeafe;
+  --green:#16a34a;--red:#dc2626;--orange:#ea580c;
+  --bar-labor:#2563eb;--bar-material:#16a34a;--bar-consumables:#f59e0b;--bar-safety:#dc2626;--bar-qa:#9333ea;--bar-rework:#ea580c;
+  --radius:8px;--shadow:0 1px 3px rgba(0,0,0,.1);
+}
+html{font-size:14px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:1rem}
+h1,h2,h3{font-weight:700}
+input[type=number]{width:90px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;font-size:.85rem;text-align:right}
+input[type=number]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-light)}
+select{padding:4px 6px;border:1px solid var(--border);border-radius:4px;font-size:.85rem}
+label{font-size:.8rem;color:var(--muted);display:block;margin-bottom:2px}
+
+/* ── Layout ────────────────────────────────────────── */
+.app{max-width:1200px;margin:0 auto}
+.header{background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;padding:1.25rem 1.5rem;border-radius:var(--radius) var(--radius) 0 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.header h1{font-size:1.35rem;letter-spacing:-.01em}
+.header .subtitle{font-size:.8rem;opacity:.8}
+
+/* Project type buttons */
+.project-bar{background:var(--card);border:1px solid var(--border);border-top:none;padding:1rem 1.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
+.project-bar span{font-weight:600;font-size:.85rem;margin-right:.25rem}
+.proj-btn{padding:.45rem 1rem;border:2px solid var(--border);border-radius:20px;background:#fff;cursor:pointer;font-size:.8rem;font-weight:600;transition:all .15s}
+.proj-btn:hover{border-color:var(--accent);color:var(--accent)}
+.proj-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* Project context */
+.project-context{background:var(--card);border:1px solid var(--border);border-top:none;padding:.75rem 1.5rem;font-size:.8rem;color:var(--muted);line-height:1.6}
+.project-context .ctx-title{font-weight:700;color:var(--text);margin-bottom:.25rem}
+.project-context .ctx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.25rem .75rem;margin-top:.35rem}
+.project-context .ctx-item{display:flex;justify-content:space-between;gap:.5rem}
+.project-context .ctx-label{color:var(--muted)}
+.project-context .ctx-value{font-weight:600;color:var(--text)}
+
+/* Pipe specs */
+.specs-bar{background:var(--card);border:1px solid var(--border);border-top:none;padding:1rem 1.5rem;display:flex;flex-wrap:wrap;gap:1.25rem;align-items:flex-end}
+.spec-group{display:flex;flex-direction:column}
+
+/* Sections */
+.sections{background:var(--card);border:1px solid var(--border);border-top:none;padding:.5rem 1.5rem 1rem}
+.section{border:1px solid var(--border);border-radius:var(--radius);margin:.75rem 0;overflow:hidden}
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:.65rem 1rem;background:#f9fafb;cursor:pointer;user-select:none;font-weight:600;font-size:.9rem}
+.section-header .chevron{transition:transform .2s;font-size:.7rem}
+.section-header.open .chevron{transform:rotate(90deg)}
+.section-body{padding:.75rem 1rem;display:none}
+.section-body.open{display:block}
+
+/* Method grid inside sections */
+.method-grid{display:grid;grid-template-columns:160px repeat(5,1fr);gap:0;font-size:.8rem;overflow-x:auto}
+.method-grid .hdr{font-weight:700;padding:6px 8px;background:#f0f4f8;border-bottom:1px solid var(--border);white-space:nowrap}
+.method-grid .cell{padding:6px 8px;border-bottom:1px solid #eee;display:flex;align-items:center}
+.method-grid .row-label{font-weight:600;padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;background:#fafbfc}
+.method-grid input[type=number]{width:80px}
+
+/* Method toggles */
+.method-toggles{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:.75rem}
+.method-toggle{display:flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600}
+.method-toggle input{accent-color:var(--accent)}
+
+/* ── Line Items BOM ───────────────────────────────── */
+.line-items{background:var(--card);border:1px solid var(--border);border-top:none;padding:1rem 1.5rem}
+.line-items h2{font-size:1rem;margin-bottom:.75rem;color:var(--accent);display:flex;align-items:center;justify-content:space-between}
+.line-items-wrap{overflow-x:auto}
+.line-items table{width:100%;border-collapse:collapse;font-size:.8rem}
+.line-items th{padding:6px 8px;border:1px solid var(--border);background:#f0f4f8;font-weight:700;font-size:.75rem;text-align:center;white-space:nowrap}
+.line-items td{padding:4px 6px;border:1px solid var(--border);text-align:center;white-space:nowrap}
+.line-items tbody tr{cursor:pointer;transition:background .1s}
+.line-items tbody tr.selected{background:var(--accent-light)}
+.line-items tbody tr:hover{background:#f0f4ff}
+.line-items tbody tr.selected:hover{background:var(--accent-light)}
+.line-items select,.line-items input[type=number]{font-size:.78rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px}
+.line-items input[type=number]{width:60px;text-align:right}
+.line-items .btn-del{background:none;border:none;color:var(--red);cursor:pointer;font-size:1.1rem;padding:0 4px;font-weight:700;line-height:1}
+.line-items .btn-del:disabled{color:var(--border);cursor:default}
+.line-items tfoot td{font-weight:700;background:#f9fafb;border-top:2px solid var(--border)}
+.line-detail-header{font-size:.85rem;color:var(--muted);margin-bottom:.75rem;font-weight:600;padding:2px 0}
+
+/* ── Results ───────────────────────────────────────── */
+.results{background:var(--card);border:1px solid var(--border);border-top:none;padding:1.25rem 1.5rem}
+.results h2{font-size:1.1rem;margin-bottom:1rem;color:var(--accent)}
+
+/* Stacked bar chart */
+.chart-area{margin-bottom:1.5rem}
+.chart-row{display:flex;align-items:center;margin-bottom:.5rem}
+.chart-label{width:160px;font-size:.8rem;font-weight:600;flex-shrink:0;text-align:right;padding-right:10px}
+.chart-bar-wrap{flex:1;display:flex;height:32px;border-radius:4px;overflow:hidden;background:#eee;position:relative}
+.chart-bar-wrap .seg{height:100%;transition:width .3s}
+.chart-total{width:90px;font-size:.8rem;font-weight:700;padding-left:8px;white-space:nowrap}
+.chart-legend{display:flex;gap:1.25rem;margin-top:.75rem;flex-wrap:wrap}
+.chart-legend span{display:flex;align-items:center;gap:.35rem;font-size:.75rem}
+.chart-legend .swatch{width:14px;height:14px;border-radius:3px;display:inline-block}
+
+/* Summary table */
+.summary-table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:1rem}
+.summary-table th,.summary-table td{padding:8px 10px;border:1px solid var(--border);text-align:right}
+.summary-table th{background:#f0f4f8;font-weight:700;text-align:center}
+.summary-table td:first-child,.summary-table th:first-child{text-align:left}
+.summary-table tr.best td{background:#dcfce7}
+.summary-table tr.worst td{background:#fee2e2}
+
+/* Formulas */
+.formulas{margin-top:1.25rem;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.formulas-header{display:flex;align-items:center;justify-content:space-between;padding:.65rem 1rem;background:#f9fafb;cursor:pointer;user-select:none;font-weight:600;font-size:.85rem;color:var(--muted)}
+.formulas-header .chevron{transition:transform .2s;font-size:.7rem}
+.formulas-header.open .chevron{transform:rotate(90deg)}
+.formulas-body{padding:0 1rem;display:none;font-size:.78rem;line-height:1.7;color:var(--text)}
+.formulas-body.open{display:block;padding:.75rem 1rem}
+.formulas-body h3{font-size:.85rem;margin:.75rem 0 .25rem;color:var(--accent)}
+.formulas-body h3:first-child{margin-top:0}
+.formulas-body code{background:#f0f4f8;padding:1px 5px;border-radius:3px;font-size:.75rem}
+.formulas-body ul{margin:.25rem 0 .5rem 1.25rem}
+.formulas-body li{margin-bottom:.15rem}
+
+/* Action bar */
+.action-bar{display:flex;gap:.75rem;margin-top:1rem;flex-wrap:wrap}
+.btn{padding:.5rem 1.25rem;border:none;border-radius:var(--radius);font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#1d4ed8}
+.btn-secondary{background:#fff;color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:#f9fafb}
+
+/* Spool check & bottom bar */
+.spool-check{display:flex;align-items:center;gap:.4rem;font-size:.85rem;font-weight:600;cursor:pointer;color:var(--text)}
+.spool-check input{accent-color:var(--accent);width:16px;height:16px}
+.bottom-bar{background:var(--card);border:1px solid var(--border);border-top:none;padding:1.25rem 1.5rem;border-radius:0 0 var(--radius) var(--radius)}
+
+/* Responsive */
+@media(max-width:900px){
+  .method-grid{grid-template-columns:140px repeat(5,minmax(90px,1fr));overflow-x:auto}
+  .specs-bar{gap:.75rem}
+  .line-items-wrap{overflow-x:auto}
+}
+@media(max-width:600px){
+  body{padding:.5rem}
+  .header{padding:1rem}
+  .project-bar,.specs-bar,.sections,.results,.line-items,.bottom-bar{padding:.75rem}
+  .method-grid{font-size:.7rem}
+}
+
+/* ── Print ─────────────────────────────────────────── */
+@media print{
+  body{padding:0;background:#fff;font-size:11px}
+  .app{max-width:100%}
+  .header{background:#1e3a5f!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sections{display:none}
+  .action-bar{display:none}
+  .proj-btn:not(.active){display:none}
+  .chart-bar-wrap .seg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .summary-table tr.best td{background:#dcfce7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .results,.bottom-bar{border-radius:0}
+  .line-items select,.line-items input[type=number]{border:none;font-size:.7rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <h1>Pipe Repair Install Cost Calculator</h1>
+      <div class="subtitle">Compare total installed cost across connection methods</div>
+    </div>
+  </div>
+
+  <!-- Project Type -->
+  <div class="project-bar">
+    <span>Project Type:</span>
+    <button class="proj-btn active" data-type="greenfield">Green Field</button>
+    <button class="proj-btn" data-type="brownfield">Brown Field</button>
+    <button class="proj-btn" data-type="turnaround">Turn Around</button>
+    <button class="proj-btn" data-type="maintenance">Routine Maint.</button>
+  </div>
+
+  <!-- Project Context -->
+  <div class="project-context" id="projectContext"></div>
+
+  <!-- Rates Bar -->
+  <div class="specs-bar">
+    <div class="spec-group">
+      <label for="welderRate">Welder Rate ($/hr)</label>
+      <input type="number" id="welderRate" value="98" min="0" step="5">
+    </div>
+    <div class="spec-group">
+      <label for="fitterRate">Pipefitter Rate ($/hr)</label>
+      <input type="number" id="fitterRate" value="85" min="0" step="5">
+    </div>
+    <div class="spec-group">
+      <label for="helperRate">Helper Rate ($/hr)</label>
+      <input type="number" id="helperRate" value="55" min="0" step="5">
+    </div>
+    <label class="spool-check"><input type="checkbox" id="fieldRunEnabled"> Include Field Run</label>
+    <div class="spec-group">
+      <label for="shopWelderRate">Shop welder rate ($/hr)</label>
+      <input type="number" id="shopWelderRate" value="59" min="0" step="5">
+    </div>
+    <div class="spec-group">
+      <label for="shopFitterRate">Shop fitter rate ($/hr)</label>
+      <input type="number" id="shopFitterRate" value="51" min="0" step="5">
+    </div>
+  </div>
+
+  <!-- Method toggles -->
+  <div class="project-bar" style="border-top:none">
+    <span>Methods:</span>
+    <div class="method-toggles" id="methodToggles" style="display:flex;flex-wrap:wrap;gap:.75rem"></div>
+  </div>
+
+  <!-- Line Items (BOM) -->
+  <div class="line-items">
+    <h2>Line Items <button class="btn btn-secondary" style="font-size:.78rem;padding:.3rem .75rem" onclick="addLineItem()">+ Add Line</button></h2>
+    <div class="line-items-wrap">
+      <table id="lineItemsTable"></table>
+    </div>
+  </div>
+
+  <!-- Detail Comparison (for selected line) -->
+  <div class="results">
+    <h2>Comparison Results</h2>
+    <div class="line-detail-header" id="lineDetailHeader"></div>
+    <div class="chart-area" id="chartArea"></div>
+    <div class="chart-legend" id="chartLegend"></div>
+    <table class="summary-table" id="summaryTable"></table>
+  </div>
+
+  <!-- Collapsible Cost Sections -->
+  <div class="sections">
+    <!-- 1. Direct Costs -->
+    <div class="section">
+      <div class="section-header" onclick="toggleSection(this)">
+        <span>1. Direct Costs</span><span class="chevron">&#9654;</span>
+      </div>
+      <div class="section-body" id="sec-direct"></div>
+    </div>
+
+    <!-- 2. Time & Downtime -->
+    <div class="section">
+      <div class="section-header" onclick="toggleSection(this)">
+        <span>2. Time</span><span class="chevron">&#9654;</span>
+      </div>
+      <div class="section-body" id="sec-time"></div>
+    </div>
+
+    <!-- 3. Safety & Permitting -->
+    <div class="section">
+      <div class="section-header" onclick="toggleSection(this)">
+        <span>3. Safety &amp; Permitting</span><span class="chevron">&#9654;</span>
+      </div>
+      <div class="section-body" id="sec-safety"></div>
+    </div>
+
+    <!-- 4. QA & Inspection -->
+    <div class="section">
+      <div class="section-header" onclick="toggleSection(this)">
+        <span>4. QA &amp; Inspection</span><span class="chevron">&#9654;</span>
+      </div>
+      <div class="section-body" id="sec-qa"></div>
+    </div>
+  </div>
+
+  <!-- Formulas & Actions -->
+  <div class="bottom-bar">
+    <div class="formulas">
+      <div class="formulas-header" onclick="toggleSection(this)">
+        <span>Calculation Formulas</span><span class="chevron">&#9654;</span>
+      </div>
+      <div class="formulas-body">
+
+        <h3>Crew Cost</h3>
+        <code>Crew Cost/hr = (Welders x Welder Rate + Fitters x Fitter Rate + Helpers x Helper Rate) x Labor Multiplier</code>
+        <ul>
+          <li>Labor Multiplier is set by the project type (1.0x, 1.15x, or 1.5x)</li>
+        </ul>
+
+        <h3>Direct Costs per Joint</h3>
+        <code>Labor/joint = (Prep Hrs + Install Hrs + Purge Setup Hrs) x Crew Cost/hr</code><br>
+        <code>Purge/joint = Purge Gas + Purge Dams</code><br>
+        <code>Direct/joint = Material + Labor + Equipment + Consumables + Purge</code>
+
+        <h3>Time per Joint</h3>
+        <code>Time/joint = (Prep Hrs + Install Hrs + Cool-down Hrs + Purge Setup Hrs) x Schedule Pressure + Permit Wait Time</code><br>
+        <code>Permit Wait/joint = Hot Work Permit Wait Hrs / min(Joints, 5) x Schedule Pressure</code>
+        <ul>
+          <li>Schedule Pressure Factor is set by the project type (1.0x, 1.1x, or 1.5x)</li>
+          <li>Hot work permit wait time covers area gas testing, safety coordinator sign-off, and paperwork</li>
+          <li>Permit wait is shared across up to 5 joints per permit (same as permit cost)</li>
+          <li>Time is reported separately and is not included in the cost total</li>
+        </ul>
+
+        <h3>Safety &amp; Permitting per Joint</h3>
+        <code>Permit/joint = Hot Work Permit Cost / min(Joints, 5)</code><br>
+        <code>Fire Watch/joint = Fire Watch Hrs x Fitter Rate x Labor Multiplier</code><br>
+        <code>Scaffold/joint = (Setup Cost / Joints) + (Daily Rate x Work Days / Joints)</code><br>
+        <code>Confined/joint = Confined Space Entry Cost / min(Joints, 3)</code><br>
+        <code>Safety/joint = Permit + Fire Watch + Scaffold + Confined + Gas Testing</code>
+        <ul>
+          <li>Hot work permits are shared across up to 5 joints per permit</li>
+          <li>Confined space entries are shared across up to 3 joints per entry</li>
+          <li>Scaffold work days = ceil(Joints x Time/joint / 8)</li>
+        </ul>
+
+        <h3>QA &amp; Inspection per Joint</h3>
+        <code>QA/joint = NDE + Radiography + PMI + (Hydro Test / Joints) + Documentation</code>
+        <ul>
+          <li>Hydro/pneumatic test cost is spread across all joints (one test per system)</li>
+        </ul>
+
+        <h3>Rework</h3>
+        <code>Rework Multiplier = 1 + (Rework Rate% / 100)</code><br>
+        <code>Cost/joint = (Direct + Safety + QA) x Rework Multiplier</code><br>
+        <code>Rework Cost/joint = (Direct + Safety + QA) x (Rework Rate% / 100)</code>
+        <ul>
+          <li>Rework assumes a rejected joint re-incurs the full cost: cut out, re-prep, re-install, re-inspect</li>
+          <li>Rework also scales total time by the same multiplier</li>
+        </ul>
+
+        <h3>Spool Build (default view)</h3>
+        <code>Shop Joints = Total Joints - Field Tie-in Joints</code><br>
+        <code>Spool Total = (Shop Joints x Shop Cost/joint) + (Field Tie-in Joints x Field Cost/joint)</code>
+        <ul>
+          <li>Shop joints are always butt welded; field tie-in method varies per row</li>
+          <li>Flange bolt-up is a spool tie-in only method (no welding, just torque wrench)</li>
+        </ul>
+
+        <h3>Shop Cost per Joint</h3>
+        <code>Shop Crew/hr = Welders x Shop Welder Rate + Fitters x Shop Fitter Rate + Helpers x Helper Rate</code><br>
+        <code>Shop Labor/joint = (Prep + Install + Purge Setup) x Shop Crew/hr</code><br>
+        <code>Shop QA/joint = NDE + PMI + Documentation</code><br>
+        <code>Shop Rework Multiplier = 1 + (Rework Rate% / 200)</code><br>
+        <code>Shop Cost/joint = (Shop Direct + Shop QA) x Shop Rework Multiplier</code>
+        <ul>
+          <li>No labor multiplier in shop (controlled environment)</li>
+          <li>No safety costs (no permits, fire watch, scaffolding, or confined space)</li>
+          <li>No radiography or hydro test per joint in shop</li>
+          <li>Rework rate halved in shop (better conditions, easier access)</li>
+          <li>No schedule pressure (shop time = 1.0x)</li>
+          <li>No exclusion zone impact</li>
+        </ul>
+
+        <h3>Field Tie-in Cost per Joint</h3>
+        <code>Calculated using the standard field formulas above (full field rates, safety, QA, schedule pressure)</code>
+        <ul>
+          <li>Only the tie-in joints incur field safety costs, permits, and exclusion zone time</li>
+          <li>Hydro test cost is spread across field tie-in joints only</li>
+        </ul>
+
+        <h3>Field Run (optional comparison)</h3>
+        <code>All joints use field rates with the standard formulas above</code>
+        <ul>
+          <li>Enable "Include Field Run" to compare against spool builds side-by-side</li>
+          <li>Flange is not available as a field run method (spool tie-in only)</li>
+        </ul>
+
+        <h3>Totals</h3>
+        <code>Total Cost = Cost/joint x Number of Joints</code><br>
+        <code>Total Time = Time/joint x Number of Joints x Rework Multiplier</code>
+
+        <h3>Exclusion Zone</h3>
+        <code>Exclusion/joint = Exclusion Zone Hrs x Schedule Pressure Factor</code><br>
+        <code>Total Exclusion = Exclusion/joint x Number of Joints x Rework Multiplier</code>
+        <ul>
+          <li>Exclusion zone time is the period other trades cannot work in the area due to hot work or radiography</li>
+          <li>This is reported as a schedule impact, not as a dollar cost</li>
+        </ul>
+
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="window.print()">Export to PDF</button>
+      <button class="btn btn-secondary" onclick="resetDefaults()">Reset to Defaults</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   DATA MODEL
+   ═══════════════════════════════════════════════════ */
+
+const METHODS = [
+  {id:'lokring',    name:'Lokring',      color:'#2563eb', spoolColor:'#06b6d4'},
+  {id:'buttweld',   name:'Butt Weld',    color:'#dc2626', spoolColor:'#14b8a6'},
+  {id:'socketweld', name:'Socket Weld',  color:'#ea580c', spoolColor:'#0d9488'},
+  {id:'threaded',   name:'Threaded',     color:'#7c3aed', spoolColor:'#0891b2'},
+  {id:'flange',     name:'Flange',       color:'#6366f1', spoolColor:'#2dd4bf', spoolOnly:true},
+];
+
+const ALL_METHOD_IDS = METHODS.map(m=>m.id);
+
+const PROJECT_PRESETS = {
+  greenfield:  {laborMult:1.0, hotPermit:false,fireWatch:false,confinedSpace:'no',    scaffolding:'no',       scheduleMult:1.0},
+  brownfield:  {laborMult:1.15,hotPermit:true, fireWatch:true, confinedSpace:'sometimes',scaffolding:'often',  scheduleMult:1.1},
+  turnaround:  {laborMult:1.5, hotPermit:true, fireWatch:true, confinedSpace:'often',   scaffolding:'often',  scheduleMult:1.5},
+  maintenance: {laborMult:1.0, hotPermit:true, fireWatch:true, confinedSpace:'sometimes',scaffolding:'sometimes',scheduleMult:1.0},
+};
+
+// ── Material cost lookup by pipe size and material ──
+// Butt weld = $0 for straight joints (pipe-to-pipe, no fitting)
+// Socket weld = coupling prices (3000# forged, ASME B16.11)
+// Flanged = 2 WN flanges + gasket + bolt kit (150# WN, ASME B16.5)
+// Threaded = coupling prices (3000# forged, ASME B16.11)
+// Lokring = actual Lokring list prices (MAS-3000, SS40, LTCS-333 series)
+const MATERIAL_COSTS = {
+  'Carbon Steel': {
+    '0.5':  {lokring:134,  buttweld:0, socketweld:4,   threaded:4,   flange:46},
+    '0.75': {lokring:140,  buttweld:0, socketweld:6,   threaded:5,   flange:52},
+    '1':    {lokring:153,  buttweld:0, socketweld:6,   threaded:8,   flange:57},
+    '1.5':  {lokring:190,  buttweld:0, socketweld:12,  threaded:17,  flange:72},
+    '2':    {lokring:236,  buttweld:0, socketweld:20,  threaded:23,  flange:86},
+    '3':    {lokring:334,  buttweld:0, socketweld:100, threaded:101, flange:132},
+    '4':    {lokring:638,  buttweld:0, socketweld:150, threaded:190, flange:176},
+  },
+  'Stainless 304': {
+    '0.5':  {lokring:158,  buttweld:0, socketweld:16,  threaded:14,  flange:100},
+    '0.75': {lokring:200,  buttweld:0, socketweld:23,  threaded:19,  flange:114},
+    '1':    {lokring:222,  buttweld:0, socketweld:31,  threaded:32,  flange:130},
+    '1.5':  {lokring:338,  buttweld:0, socketweld:64,  threaded:92,  flange:156},
+    '2':    {lokring:546,  buttweld:0, socketweld:98,  threaded:121, flange:192},
+    '3':    {lokring:1236, buttweld:0, socketweld:317, threaded:397, flange:310},
+    '4':    {lokring:2997, buttweld:0, socketweld:497, threaded:654, flange:425},
+  },
+  'Stainless 316': {
+    '0.5':  {lokring:158,  buttweld:0, socketweld:22,  threaded:18,  flange:115},
+    '0.75': {lokring:200,  buttweld:0, socketweld:29,  threaded:27,  flange:132},
+    '1':    {lokring:222,  buttweld:0, socketweld:41,  threaded:45,  flange:152},
+    '1.5':  {lokring:338,  buttweld:0, socketweld:104, threaded:117, flange:182},
+    '2':    {lokring:546,  buttweld:0, socketweld:143, threaded:161, flange:225},
+    '3':    {lokring:1236, buttweld:0, socketweld:432, threaded:602, flange:365},
+    '4':    {lokring:2997, buttweld:0, socketweld:660, threaded:997, flange:500},
+  },
+  'A333 Pipe': {
+    '0.5':  {lokring:233,  buttweld:0, socketweld:10,  threaded:6,   flange:60},
+    '0.75': {lokring:248,  buttweld:0, socketweld:13,  threaded:8,   flange:68},
+    '1':    {lokring:267,  buttweld:0, socketweld:15,  threaded:12,  flange:74},
+    '1.5':  {lokring:333,  buttweld:0, socketweld:28,  threaded:26,  flange:94},
+    '2':    {lokring:417,  buttweld:0, socketweld:45,  threaded:35,  flange:112},
+    '3':    {lokring:461,  buttweld:0, socketweld:225, threaded:150, flange:172},
+    '4':    {lokring:934,  buttweld:0, socketweld:338, threaded:285, flange:229},
+  },
+};
+
+function getMaterialCost(methodId, size, mat){
+  const matTable = MATERIAL_COSTS[mat] || MATERIAL_COSTS['Carbon Steel'];
+  const sizeRow = matTable[size] || matTable['2'];
+  return Math.round(sizeRow[methodId] || 0);
+}
+
+function getNeedsPurge(pipeMaterial){
+  return pipeMaterial !== 'Carbon Steel';
+}
+
+// Default values per method — materialCost is per-line, purge values are "full" (applied per-line based on material)
+function baseDefaults(){
+  return {
+    lokring:{
+      welders:0, fitters:1, helpers:0, installHrs:0.25, prepHrs:0.15,
+      cooldownHrs:0, hotWork:false, equipCost:15, consumables:5,
+      purgeGas:0, purgeDams:0, purgeSetupHrs:0, exclusionHrs:0,
+      nde:0, radiography:0, pmi:0, hydroTest:50, docCost:5, reworkRate:0,
+      hotPermitCost:0, hotPermitHrs:0, fireWatchHrs:0, scaffoldSetup:0, scaffoldDaily:0,
+      confinedEntry:0, gasTesting:0
+    },
+    buttweld:{
+      welders:1, fitters:1, helpers:0, installHrs:1.5, prepHrs:0.75,
+      cooldownHrs:0.25, hotWork:true, equipCost:25, consumables:35,
+      purgeGas:30, purgeDams:15, purgeSetupHrs:0.35, exclusionHrs:3.0,
+      nde:75, radiography:150, pmi:25, hydroTest:50, docCost:30, reworkRate:5,
+      hotPermitCost:150, hotPermitHrs:0.5, fireWatchHrs:2, scaffoldSetup:0, scaffoldDaily:0,
+      confinedEntry:0, gasTesting:0
+    },
+    socketweld:{
+      welders:1, fitters:1, helpers:0, installHrs:1.0, prepHrs:0.5,
+      cooldownHrs:0.15, hotWork:true, equipCost:20, consumables:25,
+      purgeGas:20, purgeDams:10, purgeSetupHrs:0.25, exclusionHrs:1.5,
+      nde:50, radiography:0, pmi:25, hydroTest:50, docCost:25, reworkRate:3,
+      hotPermitCost:150, hotPermitHrs:0.5, fireWatchHrs:1.5, scaffoldSetup:0, scaffoldDaily:0,
+      confinedEntry:0, gasTesting:0
+    },
+    threaded:{
+      welders:0, fitters:1, helpers:0, installHrs:0.5, prepHrs:0.25,
+      cooldownHrs:0, hotWork:false, equipCost:5, consumables:10,
+      purgeGas:0, purgeDams:0, purgeSetupHrs:0, exclusionHrs:0,
+      nde:0, radiography:0, pmi:0, hydroTest:50, docCost:10, reworkRate:8,
+      hotPermitCost:0, hotPermitHrs:0, fireWatchHrs:0, scaffoldSetup:0, scaffoldDaily:0,
+      confinedEntry:0, gasTesting:0
+    },
+    flange:{
+      welders:0, fitters:1, helpers:0, installHrs:0.5, prepHrs:0.25,
+      cooldownHrs:0, hotWork:false, equipCost:10, consumables:5,
+      purgeGas:0, purgeDams:0, purgeSetupHrs:0, exclusionHrs:0,
+      nde:0, radiography:0, pmi:0, hydroTest:50, docCost:10, reworkRate:2,
+      hotPermitCost:0, hotPermitHrs:0, fireWatchHrs:0, scaffoldSetup:0, scaffoldDaily:0,
+      confinedEntry:0, gasTesting:0
+    },
+  };
+}
+
+let currentProject = 'greenfield';
+let fieldRunEnabled = false;
+let methodEnabled = {lokring:true,buttweld:true,socketweld:true,threaded:true,flange:true};
+let methodData = baseDefaults();
+let userOverrides = {}; // track fields user manually changed
+
+// Line items state
+let lineItems = [
+  {id:1, pipeSize:'2', pipeMaterial:'Carbon Steel', pipeSchedule:'80', numJoints:10, fieldTieIns:2, methodOverride:null}
+];
+let selectedLineId = 1;
+let nextLineId = 2;
+let allLineResults = [];
+
+/* ═══════════════════════════════════════════════════
+   SECTION RENDERING
+   ═══════════════════════════════════════════════════ */
+
+const INPUT_SECTIONS = {
+  direct:[
+    {key:'welders',       label:'Welders'},
+    {key:'fitters',       label:'Pipefitters'},
+    {key:'helpers',       label:'Helpers'},
+    {key:'equipCost',     label:'Equipment / tooling cost / joint ($)'},
+    {key:'consumables',   label:'Consumables / joint ($)'},
+    {key:'purgeGas',      label:'Purge gas cost / joint ($)'},
+    {key:'purgeDams',     label:'Purge dams / plugs cost / joint ($)'},
+  ],
+  time:[
+    {key:'prepHrs',       label:'Prep time / joint (hrs)'},
+    {key:'installHrs',    label:'Install time / joint (hrs)'},
+    {key:'cooldownHrs',   label:'Cool-down / cure time (hrs)'},
+    {key:'purgeSetupHrs', label:'Purge setup time / joint (hrs)'},
+    {key:'exclusionHrs', label:'Exclusion zone time / joint (hrs)'},
+  ],
+  safety:[
+    {key:'hotPermitCost', label:'Hot work permit cost ($)'},
+    {key:'hotPermitHrs',  label:'Hot work permit wait time (hrs)'},
+    {key:'fireWatchHrs',  label:'Fire watch hours / joint'},
+    {key:'scaffoldSetup', label:'Scaffold setup cost ($)'},
+    {key:'scaffoldDaily', label:'Scaffold daily rate ($)'},
+    {key:'confinedEntry', label:'Confined space entry cost ($)'},
+    {key:'gasTesting',    label:'Gas testing cost / test ($)'},
+  ],
+  qa:[
+    {key:'nde',           label:'NDE/NDT cost / joint ($)'},
+    {key:'radiography',   label:'Radiography cost / joint ($)'},
+    {key:'pmi',           label:'PMI cost / joint ($)'},
+    {key:'hydroTest',     label:'Hydro/pneumatic test cost ($)'},
+    {key:'docCost',       label:'Documentation cost / joint ($)'},
+    {key:'reworkRate',    label:'Rework / reject rate (%)'},
+  ],
+};
+
+function buildMethodToggles(){
+  const c = document.getElementById('methodToggles');
+  c.innerHTML = '';
+  METHODS.forEach(m=>{
+    const lbl = document.createElement('label');
+    lbl.className='method-toggle';
+    lbl.innerHTML=`<input type="checkbox" ${methodEnabled[m.id]?'checked':''} data-method="${m.id}"><span style="color:${m.color}">${m.name}</span>`;
+    lbl.querySelector('input').addEventListener('change',e=>{
+      methodEnabled[m.id]=e.target.checked;
+      recalculate();
+    });
+    c.appendChild(lbl);
+  });
+}
+
+function buildSection(secId, rows){
+  const el = document.getElementById('sec-'+secId);
+  let html = '<div class="method-grid">';
+  // Header row
+  html += '<div class="hdr"></div>';
+  METHODS.forEach(m=>{ html += `<div class="hdr" style="color:${m.color}">${m.name}</div>`; });
+  // Data rows
+  rows.forEach(r=>{
+    html += `<div class="row-label">${r.label}</div>`;
+    METHODS.forEach(m=>{
+      const val = methodData[m.id][r.key];
+      const step = (r.key.includes('Hrs') || r.key==='purgeSetupHrs') ? '0.05' : (r.key==='welders'||r.key==='fitters'||r.key==='helpers') ? '1' : '1';
+      html += `<div class="cell"><input type="number" id="inp_${m.id}_${r.key}" value="${val}" min="0" step="${step}" data-method="${m.id}" data-key="${r.key}"></div>`;
+    });
+  });
+  html += '</div>';
+  el.innerHTML = html;
+  // Attach listeners
+  el.querySelectorAll('input[type=number]').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const mid = e.target.dataset.method;
+      const key = e.target.dataset.key;
+      const v = parseFloat(e.target.value)||0;
+      methodData[mid][key] = v;
+      // Track override
+      if(!userOverrides[mid]) userOverrides[mid]={};
+      userOverrides[mid][key]=true;
+      recalculate();
+    });
+  });
+}
+
+function buildMaterialCostRow(){
+  const grid = document.querySelector('#sec-direct .method-grid');
+  if(!grid) return;
+  const headers = grid.querySelectorAll('.hdr');
+  const refNode = headers[headers.length-1].nextSibling;
+
+  const label = document.createElement('div');
+  label.className = 'row-label';
+  label.textContent = 'Material / joint ($)';
+  grid.insertBefore(label, refNode);
+
+  METHODS.forEach(m=>{
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.id = 'matcost_'+m.id;
+    cell.style.fontWeight = '600';
+    cell.textContent = '$0';
+    grid.insertBefore(cell, refNode);
+  });
+}
+
+function updateMaterialCostRow(){
+  const li = lineItems.find(l=>l.id===selectedLineId);
+  if(!li) return;
+  METHODS.forEach(m=>{
+    const cell = document.getElementById('matcost_'+m.id);
+    if(!cell) return;
+    const cost = getMaterialCost(m.id, li.pipeSize, li.pipeMaterial);
+    cell.textContent = cost > 0 ? '$'+cost : '\u2014';
+    cell.style.color = cost > 0 ? 'var(--text)' : 'var(--muted)';
+  });
+}
+
+function buildAllSections(){
+  buildSection('direct', INPUT_SECTIONS.direct);
+  buildMaterialCostRow();
+  buildSection('time',   INPUT_SECTIONS.time);
+  buildSection('safety', INPUT_SECTIONS.safety);
+  buildSection('qa',     INPUT_SECTIONS.qa);
+}
+
+function syncInputs(){
+  // Push methodData values to inputs
+  Object.keys(INPUT_SECTIONS).forEach(sec=>{
+    INPUT_SECTIONS[sec].forEach(r=>{
+      METHODS.forEach(m=>{
+        const inp = document.getElementById('inp_'+m.id+'_'+r.key);
+        if(inp) inp.value = methodData[m.id][r.key];
+      });
+    });
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   PROJECT TYPE SWITCHING
+   ═══════════════════════════════════════════════════ */
+
+function applyProjectPreset(pType){
+  const preset = PROJECT_PRESETS[pType];
+  const defaults = baseDefaults();
+  ALL_METHOD_IDS.forEach(mid=>{
+    const def = defaults[mid];
+    Object.keys(def).forEach(k=>{
+      // Only override fields user hasn't manually changed
+      if(!userOverrides[mid] || !userOverrides[mid][k]){
+        methodData[mid][k] = def[k];
+      }
+    });
+    // Apply project-specific safety adjustments for hot-work methods
+    if(def.hotWork && preset.hotPermit){
+      if(!userOverrides[mid] || !userOverrides[mid].hotPermitCost)
+        methodData[mid].hotPermitCost = def.hotPermitCost || 150;
+      if(!userOverrides[mid] || !userOverrides[mid].hotPermitHrs)
+        methodData[mid].hotPermitHrs = def.hotPermitHrs || 0.5;
+      if(!userOverrides[mid] || !userOverrides[mid].fireWatchHrs)
+        methodData[mid].fireWatchHrs = def.fireWatchHrs || 1.5;
+    } else if(!def.hotWork){
+      if(!userOverrides[mid] || !userOverrides[mid].hotPermitCost)
+        methodData[mid].hotPermitCost = 0;
+      if(!userOverrides[mid] || !userOverrides[mid].hotPermitHrs)
+        methodData[mid].hotPermitHrs = 0;
+      if(!userOverrides[mid] || !userOverrides[mid].fireWatchHrs)
+        methodData[mid].fireWatchHrs = 0;
+    }
+    // Scaffolding
+    const scaffVal = preset.scaffolding;
+    if(!userOverrides[mid] || !userOverrides[mid].scaffoldSetup){
+      methodData[mid].scaffoldSetup = scaffVal==='often'?500 : scaffVal==='sometimes'?250 : 0;
+    }
+    if(!userOverrides[mid] || !userOverrides[mid].scaffoldDaily){
+      methodData[mid].scaffoldDaily = scaffVal==='often'?150 : scaffVal==='sometimes'?75 : 0;
+    }
+    // Confined space
+    const confVal = preset.confinedSpace;
+    if(!userOverrides[mid] || !userOverrides[mid].confinedEntry){
+      methodData[mid].confinedEntry = confVal==='often'?350 : confVal==='sometimes'?175 : 0;
+    }
+    if(!userOverrides[mid] || !userOverrides[mid].gasTesting){
+      methodData[mid].gasTesting = confVal==='often'?75 : confVal==='sometimes'?40 : 0;
+    }
+  });
+  document.getElementById('welderRate').value = Math.round(98 * preset.laborMult);
+  document.getElementById('fitterRate').value = Math.round(85 * preset.laborMult);
+  document.getElementById('helperRate').value = Math.round(55 * preset.laborMult);
+  updateShopRateDefaults();
+  syncInputs();
+  recalculate();
+}
+
+const PROJECT_DESCRIPTIONS = {
+  greenfield:{
+    title:'Green Field — New Construction',
+    desc:'New build with no existing operations. Open access, no production impact, no permitting overhead. Standard labor rates and no schedule pressure.',
+    details:{
+      'Labor multiplier':'1.0x (standard rates)',
+      'Schedule pressure':'1.0x (normal pace)',
+      'Hot work permits':'Not required',
+      'Fire watch':'Not required',
+      'Scaffolding':'Not expected',
+      'Confined space':'Not expected',
+    }
+  },
+  brownfield:{
+    title:'Brown Field — Existing Operating Facility',
+    desc:'Work inside a running plant. Requires hot work permits, fire watch, and safety standoffs for welding methods. Moderate labor premium for site access and safety compliance. Scaffolding and confined space work are common.',
+    details:{
+      'Labor multiplier':'1.15x (site premium)',
+      'Schedule pressure':'1.1x (moderate)',
+      'Hot work permits':'Required for welding',
+      'Fire watch':'Required for welding',
+      'Scaffolding':'Often needed ($500 setup)',
+      'Confined space':'Sometimes ($175 entry)',
+    }
+  },
+  turnaround:{
+    title:'Turn Around — Scheduled Plant Shutdown',
+    desc:'Everything happens at once during a limited shutdown window. Highest labor rates (overtime/premium), maximum schedule pressure, and severe trade stacking. Exclusion zones from hot work and radiography have the greatest schedule impact here because they block adjacent trades during a compressed timeline.',
+    details:{
+      'Labor multiplier':'1.5x (OT/premium)',
+      'Schedule pressure':'1.5x (maximum urgency)',
+      'Hot work permits':'Required for welding',
+      'Fire watch':'Required for welding',
+      'Scaffolding':'Often needed ($500 setup)',
+      'Confined space':'Often ($350 entry)',
+    }
+  },
+  maintenance:{
+    title:'Routine Maintenance — Day-to-Day Repairs',
+    desc:'Ongoing repairs in a running plant. Standard labor rates but full safety requirements apply. Scaffolding and confined space work happen occasionally. No schedule premium, but production is running so exclusion zones still disrupt adjacent work.',
+    details:{
+      'Labor multiplier':'1.0x (standard rates)',
+      'Schedule pressure':'1.0x (normal pace)',
+      'Hot work permits':'Required for welding',
+      'Fire watch':'Required for welding',
+      'Scaffolding':'Sometimes ($250 setup)',
+      'Confined space':'Sometimes ($175 entry)',
+    }
+  },
+};
+
+function renderProjectContext(pType){
+  const info = PROJECT_DESCRIPTIONS[pType];
+  const el = document.getElementById('projectContext');
+  let grid = '';
+  Object.entries(info.details).forEach(([k,v])=>{
+    grid += `<div class="ctx-item"><span class="ctx-label">${k}:</span><span class="ctx-value">${v}</span></div>`;
+  });
+  el.innerHTML = `<div class="ctx-title">${info.title}</div><div>${info.desc}</div><div class="ctx-grid">${grid}</div>`;
+}
+
+function setProjectType(pType){
+  currentProject = pType;
+  document.querySelectorAll('.proj-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.type===pType);
+  });
+  renderProjectContext(pType);
+  applyProjectPreset(pType);
+}
+
+/* ═══════════════════════════════════════════════════
+   CALCULATION ENGINE
+   ═══════════════════════════════════════════════════ */
+
+function getGlobals(lineItem){
+  const preset = PROJECT_PRESETS[currentProject];
+  const numJoints = lineItem ? Math.max(1, lineItem.numJoints||10) : 10;
+  const fieldTieIns = lineItem ? Math.max(0, lineItem.fieldTieIns||0) : 2;
+  const welderRate = parseFloat(document.getElementById('welderRate').value)||98;
+  const fitterRate = parseFloat(document.getElementById('fitterRate').value)||85;
+  return {
+    numJoints,
+    welderRate,
+    fitterRate,
+    helperRate: parseFloat(document.getElementById('helperRate').value)||55,
+    laborMult: preset.laborMult,
+    scheduleMult: preset.scheduleMult,
+    fieldTieIns: Math.min(fieldTieIns, numJoints),
+    shopWelderRate: parseFloat(document.getElementById('shopWelderRate').value) || Math.round(welderRate * 0.6),
+    shopFitterRate: parseFloat(document.getElementById('shopFitterRate').value) || Math.round(fitterRate * 0.6),
+  };
+}
+
+// Calculate field costs for a set of joints
+function calcFieldJoints(d, g, numFieldJoints){
+  const crewCostPerHr = (d.welders * g.welderRate + d.fitters * g.fitterRate + d.helpers * g.helperRate) * g.laborMult;
+  const laborPerJoint = (d.prepHrs + d.installHrs + d.purgeSetupHrs) * crewCostPerHr;
+  const materialPerJoint = d.materialCost;
+  const consumablesPerJoint = d.equipCost + d.consumables + d.purgeGas + d.purgeDams;
+  const directPerJoint = materialPerJoint + laborPerJoint + consumablesPerJoint;
+  const permitTimePerJoint = d.hotPermitHrs > 0 ? (d.hotPermitHrs / Math.max(1, Math.min(numFieldJoints, 5))) * g.scheduleMult : 0;
+  const totalTimePerJoint = (d.prepHrs + d.installHrs + d.cooldownHrs + d.purgeSetupHrs) * g.scheduleMult + permitTimePerJoint;
+  const permitPerJoint = d.hotPermitCost > 0 ? d.hotPermitCost / Math.max(1, Math.min(numFieldJoints, 5)) : 0;
+  const fireWatchPerJoint = d.fireWatchHrs * g.fitterRate * g.laborMult;
+  const scaffPerJoint = numFieldJoints > 0 ? (d.scaffoldSetup / numFieldJoints) + (d.scaffoldDaily * Math.max(1, Math.ceil(numFieldJoints * totalTimePerJoint / 8)) / numFieldJoints) : 0;
+  const confinedPerJoint = d.confinedEntry > 0 ? d.confinedEntry / Math.max(1, Math.min(numFieldJoints, 3)) : 0;
+  const gasPerJoint = d.gasTesting;
+  const safetyPerJoint = permitPerJoint + fireWatchPerJoint + scaffPerJoint + confinedPerJoint + gasPerJoint;
+  const qaPerJoint = d.nde + d.radiography + d.pmi + (d.hydroTest / Math.max(1, numFieldJoints)) + d.docCost;
+  const reworkMult = 1 + (d.reworkRate / 100);
+  const exclusionPerJoint = d.exclusionHrs * g.scheduleMult;
+  return { laborPerJoint, materialPerJoint, consumablesPerJoint, directPerJoint,
+           safetyPerJoint, qaPerJoint, totalTimePerJoint, exclusionPerJoint, reworkMult };
+}
+
+// Calculate shop costs for a set of joints (reduced rates, no safety/permits, halved rework)
+function calcShopJoints(d, g, numShopJoints){
+  // Shop labor: use shop rates, no labor multiplier
+  const crewCostPerHr = d.welders * g.shopWelderRate + d.fitters * g.shopFitterRate + d.helpers * g.helperRate;
+  const laborPerJoint = (d.prepHrs + d.installHrs + d.purgeSetupHrs) * crewCostPerHr;
+  const materialPerJoint = d.materialCost;
+  const consumablesPerJoint = d.equipCost + d.consumables + d.purgeGas + d.purgeDams;
+  const directPerJoint = materialPerJoint + laborPerJoint + consumablesPerJoint;
+  // Time: same hours, no schedule pressure (scheduleMult = 1.0)
+  const totalTimePerJoint = d.prepHrs + d.installHrs + d.cooldownHrs + d.purgeSetupHrs;
+  // Safety: $0 in shop
+  const safetyPerJoint = 0;
+  // QA: keep NDE and PMI, no radiography premium, no hydro per joint, doc stays
+  const qaPerJoint = d.nde + d.pmi + d.docCost;
+  // Rework rate halved in shop
+  const reworkMult = 1 + (d.reworkRate / 100 / 2);
+  // Exclusion: 0 in shop
+  const exclusionPerJoint = 0;
+  return { laborPerJoint, materialPerJoint, consumablesPerJoint, directPerJoint,
+           safetyPerJoint, qaPerJoint, totalTimePerJoint, exclusionPerJoint, reworkMult };
+}
+
+// Field-only calculation for a method
+function calcMethod(mid, lineMethodData, g){
+  const d = lineMethodData[mid];
+  const n = g.numJoints;
+
+  const f = calcFieldJoints(d, g, n);
+  const baseCost = f.directPerJoint + f.safetyPerJoint + f.qaPerJoint;
+  const reworkCost = baseCost * (d.reworkRate / 100);
+  const costPerJoint = baseCost * f.reworkMult;
+  const totalCost = costPerJoint * n;
+  const totalTime = f.totalTimePerJoint * n * f.reworkMult;
+  const totalExclusion = f.exclusionPerJoint * n * f.reworkMult;
+
+  return {
+    directPerJoint: f.directPerJoint,
+    safetyPerJoint: f.safetyPerJoint,
+    qaPerJoint: f.qaPerJoint,
+    reworkCostPerJoint: reworkCost,
+    laborPerJoint: f.laborPerJoint,
+    materialPerJoint: f.materialPerJoint,
+    consumablesPerJoint: f.consumablesPerJoint,
+    costPerJoint, totalCost,
+    totalTimePerJoint: f.totalTimePerJoint,
+    exclusionPerJoint: f.exclusionPerJoint,
+    totalExclusion, totalTime,
+    laborTotal: f.laborPerJoint * n,
+    materialTotal: f.materialPerJoint * n,
+    consumablesTotal: f.consumablesPerJoint * n,
+    directTotal: f.directPerJoint * n,
+    safetyTotal: f.safetyPerJoint * n,
+    qaTotal: f.qaPerJoint * n,
+    reworkTotal: reworkCost * n,
+  };
+}
+
+// Spool build calculation: shop butt welds + field tie-in with a given method
+function calcSpoolEntry(tieInMethodId, lineMethodData, g){
+  const shopD = lineMethodData['buttweld'];   // shop always uses butt weld params
+  const fieldD = lineMethodData[tieInMethodId]; // field uses tie-in method params
+  const n = g.numJoints;
+  const numFieldJoints = Math.min(g.fieldTieIns, n);
+  const numShopJoints = n - numFieldJoints;
+
+  // Shop portion (butt weld at shop rates)
+  let shopLab=0, shopMat=0, shopCon=0, shopSaf=0, shopQA=0, shopRework=0, shopTime=0, shopExcl=0;
+  if(numShopJoints > 0){
+    const s = calcShopJoints(shopD, g, numShopJoints);
+    const shopBase = s.directPerJoint + s.safetyPerJoint + s.qaPerJoint;
+    shopLab = s.laborPerJoint * numShopJoints;
+    shopMat = s.materialPerJoint * numShopJoints;
+    shopCon = s.consumablesPerJoint * numShopJoints;
+    shopSaf = s.safetyPerJoint * numShopJoints;
+    shopQA = s.qaPerJoint * numShopJoints;
+    shopRework = shopBase * (shopD.reworkRate / 100 / 2) * numShopJoints;
+    shopTime = s.totalTimePerJoint * numShopJoints * s.reworkMult;
+    shopExcl = s.exclusionPerJoint * numShopJoints * s.reworkMult;
+  }
+
+  // Field portion (tie-in method at field rates)
+  let fieldLab=0, fieldMat=0, fieldCon=0, fieldSaf=0, fieldQA=0, fieldRework=0, fieldTime=0, fieldExcl=0;
+  if(numFieldJoints > 0){
+    const f = calcFieldJoints(fieldD, g, numFieldJoints);
+    const fieldBase = f.directPerJoint + f.safetyPerJoint + f.qaPerJoint;
+    fieldLab = f.laborPerJoint * numFieldJoints;
+    fieldMat = f.materialPerJoint * numFieldJoints;
+    fieldCon = f.consumablesPerJoint * numFieldJoints;
+    fieldSaf = f.safetyPerJoint * numFieldJoints;
+    fieldQA = f.qaPerJoint * numFieldJoints;
+    fieldRework = fieldBase * (fieldD.reworkRate / 100) * numFieldJoints;
+    fieldTime = f.totalTimePerJoint * numFieldJoints * f.reworkMult;
+    fieldExcl = f.exclusionPerJoint * numFieldJoints * f.reworkMult;
+  }
+
+  const laborTotal = fieldLab + shopLab;
+  const materialTotal = fieldMat + shopMat;
+  const consumablesTotal = fieldCon + shopCon;
+  const safetyTotal = fieldSaf + shopSaf;
+  const qaTotal = fieldQA + shopQA;
+  const reworkTotal = fieldRework + shopRework;
+  const totalCost = laborTotal + materialTotal + consumablesTotal + safetyTotal + qaTotal + reworkTotal;
+  const totalTime = fieldTime + shopTime;
+  const totalExclusion = fieldExcl + shopExcl;
+
+  return {
+    directPerJoint: (laborTotal + materialTotal + consumablesTotal) / n,
+    safetyPerJoint: safetyTotal / n,
+    qaPerJoint: qaTotal / n,
+    reworkCostPerJoint: reworkTotal / n,
+    laborPerJoint: laborTotal / n,
+    materialPerJoint: materialTotal / n,
+    consumablesPerJoint: consumablesTotal / n,
+    costPerJoint: totalCost / n,
+    totalCost,
+    totalTimePerJoint: totalTime / n,
+    exclusionPerJoint: totalExclusion / n,
+    totalExclusion, totalTime,
+    laborTotal, materialTotal, consumablesTotal,
+    directTotal: laborTotal + materialTotal + consumablesTotal,
+    safetyTotal, qaTotal, reworkTotal,
+  };
+}
+
+// Calculate all method results for one line item
+function calcLineItem(lineItem){
+  const size = lineItem.pipeSize;
+  const mat = lineItem.pipeMaterial;
+  const needsPurge = getNeedsPurge(mat);
+  const g = getGlobals(lineItem);
+
+  // Build per-line method data: clone global + add material cost + apply purge logic
+  const lineMethodData = {};
+  ALL_METHOD_IDS.forEach(mid=>{
+    lineMethodData[mid] = {...methodData[mid]};
+    lineMethodData[mid].materialCost = getMaterialCost(mid, size, mat);
+    if(!needsPurge){
+      lineMethodData[mid].purgeGas = 0;
+      lineMethodData[mid].purgeDams = 0;
+      lineMethodData[mid].purgeSetupHrs = 0;
+    }
+  });
+
+  const results = [];
+
+  // Spool entries (always shown)
+  METHODS.filter(m=>methodEnabled[m.id]).forEach(m=>{
+    results.push({
+      method: {name:'Spool + '+m.name, color:m.spoolColor, key:'spool_'+m.id},
+      calc: calcSpoolEntry(m.id, lineMethodData, g),
+      isSpool: true
+    });
+  });
+
+  // Field run entries (when enabled)
+  if(fieldRunEnabled){
+    METHODS.filter(m=>methodEnabled[m.id] && !m.spoolOnly).forEach(m=>{
+      results.push({
+        method: {name:m.name+' (Field)', color:m.color, key:'field_'+m.id},
+        calc: calcMethod(m.id, lineMethodData, g),
+        isSpool: false
+      });
+    });
+  }
+
+  // Find best (cheapest) method
+  const sorted = [...results].sort((a,b)=>a.calc.totalCost - b.calc.totalCost);
+  const bestResult = sorted[0] || null;
+
+  // Apply override if set and valid
+  let selectedResult = bestResult;
+  if(lineItem.methodOverride){
+    const override = results.find(r=>r.method.key === lineItem.methodOverride);
+    if(override) selectedResult = override;
+    else lineItem.methodOverride = null; // reset invalid override
+  }
+
+  return {
+    lineItem,
+    results,
+    bestResult,
+    bestCost: bestResult ? bestResult.calc.totalCost : 0,
+    selectedResult,
+    selectedCost: selectedResult ? selectedResult.calc.totalCost : 0,
+  };
+}
+
+/* ═══════════════════════════════════════════════════
+   CHART & TABLE RENDERING
+   ═══════════════════════════════════════════════════ */
+
+function fmt(v){ return '$'+v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+function fmtDec(v){ return '$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtHrs(v){ return v.toFixed(2)+' hrs'; }
+
+function renderChart(results){
+  const area = document.getElementById('chartArea');
+  const maxTotal = Math.max(...results.map(r=>r.calc.totalCost), 1);
+  let html = '';
+  results.forEach(r=>{
+    const c = r.calc;
+    const pctLabor    = (c.laborTotal / maxTotal) * 100;
+    const pctMaterial = (c.materialTotal / maxTotal) * 100;
+    const pctConsum   = (c.consumablesTotal / maxTotal) * 100;
+    const pctSafety   = (c.safetyTotal / maxTotal) * 100;
+    const pctQA       = (c.qaTotal / maxTotal) * 100;
+    const pctRework   = (c.reworkTotal / maxTotal) * 100;
+    html += `<div class="chart-row">
+      <div class="chart-label" style="color:${r.method.color}">${r.method.name}</div>
+      <div class="chart-bar-wrap">
+        <div class="seg" style="width:${pctLabor}%;background:var(--bar-labor)" title="Labor: ${fmt(c.laborTotal)}"></div>
+        <div class="seg" style="width:${pctMaterial}%;background:var(--bar-material)" title="Material: ${fmt(c.materialTotal)}"></div>
+        <div class="seg" style="width:${pctConsum}%;background:var(--bar-consumables)" title="Consumables: ${fmt(c.consumablesTotal)}"></div>
+        <div class="seg" style="width:${pctSafety}%;background:var(--bar-safety)" title="Safety: ${fmt(c.safetyTotal)}"></div>
+        <div class="seg" style="width:${pctQA}%;background:var(--bar-qa)" title="QA: ${fmt(c.qaTotal)}"></div>
+        <div class="seg" style="width:${pctRework}%;background:var(--bar-rework)" title="Rework: ${fmt(c.reworkTotal)}"></div>
+      </div>
+      <div class="chart-total">${fmt(c.totalCost)}</div>
+    </div>`;
+  });
+  area.innerHTML = html;
+
+  document.getElementById('chartLegend').innerHTML = `
+    <span><span class="swatch" style="background:var(--bar-labor)"></span>Labor</span>
+    <span><span class="swatch" style="background:var(--bar-material)"></span>Material</span>
+    <span><span class="swatch" style="background:var(--bar-consumables)"></span>Consumables</span>
+    <span><span class="swatch" style="background:var(--bar-safety)"></span>Safety &amp; Permitting</span>
+    <span><span class="swatch" style="background:var(--bar-qa)"></span>QA &amp; Inspection</span>
+    <span><span class="swatch" style="background:var(--bar-rework)"></span>Rework</span>
+  `;
+}
+
+function renderTable(results, numJoints){
+  const tbl = document.getElementById('summaryTable');
+  const sorted = [...results].sort((a,b)=>a.calc.totalCost - b.calc.totalCost);
+  const worstCost = sorted[sorted.length-1]?.calc.totalCost || 0;
+  const slowestTime = Math.max(...results.map(r=>r.calc.totalTime));
+
+  let html = `<thead><tr>
+    <th>Method</th><th>Cost / Joint</th><th>Total Cost (${numJoints} joints)</th>
+    <th>Time / Joint</th><th>Total Time</th><th>Exclusion Zone Time</th><th>Time Saved vs. Slowest</th><th>Cost Savings vs. Most Expensive</th>
+  </tr></thead><tbody>`;
+  sorted.forEach((r,i)=>{
+    const c = r.calc;
+    const costSavings = worstCost - c.totalCost;
+    const timeSaved = slowestTime - c.totalTime;
+    const cls = i===0 ? 'best' : (i===sorted.length-1 && sorted.length>1 ? 'worst' : '');
+    html += `<tr class="${cls}">
+      <td style="font-weight:700;color:${r.method.color}">${r.method.name}</td>
+      <td>${r.isSpool ? '<span style="color:var(--muted)">\u2014</span>' : fmtDec(c.costPerJoint)}</td>
+      <td>${fmt(c.totalCost)}</td>
+      <td>${fmtHrs(c.totalTimePerJoint)}</td>
+      <td>${fmtHrs(c.totalTime)}</td>
+      <td style="color:${c.totalExclusion>0?'var(--red)':'var(--green)'}">${c.totalExclusion>0?fmtHrs(c.totalExclusion):'None'}</td>
+      <td style="color:${timeSaved>0?'var(--green)':'var(--muted)'}">${timeSaved>0?fmtHrs(timeSaved)+' ('+((timeSaved/slowestTime)*100).toFixed(1)+'%)':'—'}</td>
+      <td style="color:${costSavings>0?'var(--green)':'var(--muted)'}">${costSavings>0?fmt(costSavings)+' ('+((costSavings/worstCost)*100).toFixed(1)+'%)':'—'}</td>
+    </tr>`;
+  });
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+const SIZE_LABELS = {'0.5':'1/2"','0.75':'3/4"','1':'1"','1.5':'1-1/2"','2':'2"','3':'3"','4':'4"'};
+
+function renderDetailHeader(li){
+  const sizeLabel = SIZE_LABELS[li.pipeSize] || li.pipeSize+'"';
+  document.getElementById('lineDetailHeader').textContent =
+    'Showing: Line '+li.id+' \u2014 '+sizeLabel+' '+li.pipeMaterial+' Sch '+li.pipeSchedule+' \u00d7 '+li.numJoints+' joints';
+}
+
+function buildLineItemsTable(){
+  const table = document.getElementById('lineItemsTable');
+  let html = '<thead><tr>'+
+    '<th>#</th><th>Size</th><th>Material</th><th>Sched</th>'+
+    '<th>Joints</th><th>Tie-ins</th><th>Override</th><th>Lowest Cost Method</th><th>Cost</th><th></th>'+
+    '</tr></thead><tbody>';
+
+  lineItems.forEach(li=>{
+    const sel = li.id===selectedLineId;
+    html += '<tr class="'+(sel?'selected':'')+'" data-line-id="'+li.id+'">'+
+      '<td class="li-num">'+li.id+'</td>'+
+      '<td><select data-field="pipeSize">'+
+        '<option value="0.5"'+(li.pipeSize==='0.5'?' selected':'')+'>1/2"</option>'+
+        '<option value="0.75"'+(li.pipeSize==='0.75'?' selected':'')+'>3/4"</option>'+
+        '<option value="1"'+(li.pipeSize==='1'?' selected':'')+'>1"</option>'+
+        '<option value="1.5"'+(li.pipeSize==='1.5'?' selected':'')+'>1-1/2"</option>'+
+        '<option value="2"'+(li.pipeSize==='2'?' selected':'')+'>2"</option>'+
+        '<option value="3"'+(li.pipeSize==='3'?' selected':'')+'>3"</option>'+
+        '<option value="4"'+(li.pipeSize==='4'?' selected':'')+'>4"</option>'+
+      '</select></td>'+
+      '<td><select data-field="pipeMaterial">'+
+        '<option'+(li.pipeMaterial==='Carbon Steel'?' selected':'')+'>Carbon Steel</option>'+
+        '<option'+(li.pipeMaterial==='Stainless 304'?' selected':'')+'>Stainless 304</option>'+
+        '<option'+(li.pipeMaterial==='Stainless 316'?' selected':'')+'>Stainless 316</option>'+
+        '<option'+(li.pipeMaterial==='A333 Pipe'?' selected':'')+'>A333 Pipe</option>'+
+      '</select></td>'+
+      '<td><select data-field="pipeSchedule">'+
+        '<option'+(li.pipeSchedule==='10'?' selected':'')+'>10</option>'+
+        '<option'+(li.pipeSchedule==='40'?' selected':'')+'>40</option>'+
+        '<option'+(li.pipeSchedule==='80'?' selected':'')+'>80</option>'+
+        '<option'+(li.pipeSchedule==='160'?' selected':'')+'>160</option>'+
+        '<option'+(li.pipeSchedule==='XXH'?' selected':'')+'>XXH</option>'+
+      '</select></td>'+
+      '<td><input type="number" data-field="numJoints" value="'+li.numJoints+'" min="1" max="9999"></td>'+
+      '<td><input type="number" data-field="fieldTieIns" value="'+li.fieldTieIns+'" min="0" max="9999"></td>'+
+      '<td><select data-field="methodOverride"><option value="">Lowest Cost</option></select></td>'+
+      '<td class="li-best-name"></td>'+
+      '<td class="li-cost" style="font-weight:700"></td>'+
+      '<td><button class="btn-del"'+(lineItems.length<=1?' disabled':'')+'>×</button></td>'+
+    '</tr>';
+  });
+
+  html += '</tbody><tfoot><tr>'+
+    '<td colspan="8" style="text-align:right">Project Total</td>'+
+    '<td id="projectTotal" style="font-weight:700"></td>'+
+    '<td></td></tr></tfoot>';
+  table.innerHTML = html;
+}
+
+function updateLineItemResults(allResults){
+  let projectTotal = 0;
+  allResults.forEach(lr=>{
+    const li = lr.lineItem;
+    const row = document.querySelector('#lineItemsTable tr[data-line-id="'+li.id+'"]');
+    if(!row) return;
+
+    const cost = lr.selectedCost;
+    projectTotal += cost;
+    const methodName = lr.selectedResult ? lr.selectedResult.method.name : '\u2014';
+
+    // Update method override dropdown options
+    const methodSelect = row.querySelector('[data-field="methodOverride"]');
+    const curVal = li.methodOverride || '';
+    let opts = '<option value="">Lowest Cost</option>';
+    lr.results.forEach(r=>{
+      opts += '<option value="'+r.method.key+'"'+(curVal===r.method.key?' selected':'')+'>'+r.method.name+'</option>';
+    });
+    methodSelect.innerHTML = opts;
+
+    // Update best name and cost cells
+    row.querySelector('.li-best-name').textContent = methodName;
+    row.querySelector('.li-cost').textContent = fmt(cost);
+
+    // Update row highlight
+    row.classList.toggle('selected', li.id===selectedLineId);
+  });
+
+  const totalEl = document.getElementById('projectTotal');
+  if(totalEl) totalEl.textContent = fmt(projectTotal);
+}
+
+function addLineItem(){
+  const li = {id:nextLineId++, pipeSize:'2', pipeMaterial:'Carbon Steel', pipeSchedule:'80',
+              numJoints:10, fieldTieIns:2, methodOverride:null};
+  lineItems.push(li);
+  selectedLineId = li.id;
+  buildLineItemsTable();
+  recalculate();
+}
+
+function removeLineItem(id){
+  if(lineItems.length<=1) return;
+  const idx = lineItems.findIndex(l=>l.id===id);
+  lineItems.splice(idx,1);
+  if(selectedLineId===id){
+    selectedLineId = lineItems[Math.min(idx, lineItems.length-1)].id;
+  }
+  buildLineItemsTable();
+  recalculate();
+}
+
+function selectLineItem(id){
+  if(selectedLineId===id) return;
+  selectedLineId = id;
+  recalculate();
+}
+
+function recalculate(){
+  allLineResults = lineItems.map(li=>calcLineItem(li));
+  updateLineItemResults(allLineResults);
+
+  // Render detail for selected line
+  const selectedLR = allLineResults.find(r=>r.lineItem.id===selectedLineId);
+  if(selectedLR){
+    renderDetailHeader(selectedLR.lineItem);
+    renderChart(selectedLR.results);
+    renderTable(selectedLR.results, selectedLR.lineItem.numJoints);
+  }
+  updateMaterialCostRow();
+}
+
+/* ═══════════════════════════════════════════════════
+   UI WIRING
+   ═══════════════════════════════════════════════════ */
+
+function toggleSection(header){
+  header.classList.toggle('open');
+  header.nextElementSibling.classList.toggle('open');
+}
+
+function toggleFieldRun(){
+  fieldRunEnabled = document.getElementById('fieldRunEnabled').checked;
+  recalculate();
+}
+
+function updateShopRateDefaults(){
+  const welderRate = parseFloat(document.getElementById('welderRate').value)||98;
+  const fitterRate = parseFloat(document.getElementById('fitterRate').value)||85;
+  document.getElementById('shopWelderRate').value = Math.round(welderRate * 0.6);
+  document.getElementById('shopFitterRate').value = Math.round(fitterRate * 0.6);
+}
+
+function resetDefaults(){
+  userOverrides = {};
+  methodData = baseDefaults();
+  // Reset line items
+  lineItems = [{id:1, pipeSize:'2', pipeMaterial:'Carbon Steel', pipeSchedule:'80', numJoints:10, fieldTieIns:2, methodOverride:null}];
+  selectedLineId = 1;
+  nextLineId = 2;
+  // Reset field run
+  fieldRunEnabled = false;
+  document.getElementById('fieldRunEnabled').checked = false;
+  // Reset method toggles
+  methodEnabled = {lokring:true, buttweld:true, socketweld:true, threaded:true, flange:true};
+  document.querySelectorAll('#methodToggles input[type=checkbox]').forEach(cb=>{ cb.checked = true; });
+  updateShopRateDefaults();
+  buildLineItemsTable();
+  applyProjectPreset(currentProject);
+}
+
+// Project type buttons
+document.querySelectorAll('.proj-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=> setProjectType(btn.dataset.type));
+});
+
+// Spool checkbox
+document.getElementById('fieldRunEnabled').addEventListener('change', toggleFieldRun);
+
+// Global rate inputs
+['welderRate','fitterRate','helperRate','shopWelderRate','shopFitterRate'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', recalculate);
+  document.getElementById(id).addEventListener('change', recalculate);
+});
+// When field welder/fitter rates change, update shop rate defaults
+['welderRate','fitterRate'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', updateShopRateDefaults);
+  document.getElementById(id).addEventListener('change', updateShopRateDefaults);
+});
+
+// Line items table event delegation
+document.getElementById('lineItemsTable').addEventListener('input', function(e){
+  const row = e.target.closest('tr[data-line-id]');
+  if(!row) return;
+  const lineId = parseInt(row.dataset.lineId);
+  const li = lineItems.find(l=>l.id===lineId);
+  if(!li) return;
+  const field = e.target.dataset.field;
+  if(field==='numJoints') li.numJoints = Math.max(1, parseInt(e.target.value)||1);
+  else if(field==='fieldTieIns') li.fieldTieIns = Math.max(0, parseInt(e.target.value)||0);
+  recalculate();
+});
+document.getElementById('lineItemsTable').addEventListener('change', function(e){
+  const row = e.target.closest('tr[data-line-id]');
+  if(!row) return;
+  const lineId = parseInt(row.dataset.lineId);
+  const li = lineItems.find(l=>l.id===lineId);
+  if(!li) return;
+  const field = e.target.dataset.field;
+  if(field==='pipeSize') li.pipeSize = e.target.value;
+  else if(field==='pipeMaterial') li.pipeMaterial = e.target.value;
+  else if(field==='pipeSchedule') li.pipeSchedule = e.target.value;
+  else if(field==='methodOverride') li.methodOverride = e.target.value || null;
+  else if(field==='numJoints') li.numJoints = Math.max(1, parseInt(e.target.value)||1);
+  else if(field==='fieldTieIns') li.fieldTieIns = Math.max(0, parseInt(e.target.value)||0);
+  recalculate();
+});
+document.getElementById('lineItemsTable').addEventListener('click', function(e){
+  // Delete button
+  if(e.target.classList.contains('btn-del')){
+    const row = e.target.closest('tr[data-line-id]');
+    if(row) removeLineItem(parseInt(row.dataset.lineId));
+    return;
+  }
+  // Row selection (not when clicking inputs/selects/buttons)
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON') return;
+  const row = e.target.closest('tr[data-line-id]');
+  if(row) selectLineItem(parseInt(row.dataset.lineId));
+});
+
+// Initialize
+buildMethodToggles();
+buildAllSections();
+renderProjectContext('greenfield');
+buildLineItemsTable();
+applyProjectPreset('greenfield');
+// Open the Direct Costs section by default
+document.querySelector('#sec-direct').parentElement.querySelector('.section-header').click();
+</script>
+</body>
+</html>
